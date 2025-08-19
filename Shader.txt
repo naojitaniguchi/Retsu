@@ -1,0 +1,172 @@
+// "列" - Inspired by Fuminori Nakamura's novel "Retsu"
+// 中村文則「列」からの着想
+// 
+// This shader visualizes the philosophical themes from the novel:
+// - The endless queue disappearing into mist
+// - Memory erasure when birds fly overhead
+// - The obsession with position and progress
+// - The boundary between reality and dream
+// - Human nature's competitive instincts
+
+void mainImage( out vec4 fragColor, in vec2 fragCoord )
+{
+    vec2 uv = (fragCoord - 0.5 * iResolution.xy) / iResolution.y;
+    vec3 col = vec3(0.0);
+    
+    float time = iTime * 0.3;
+    
+    // Background - shifting between snowy reality and dream-like mist
+    vec3 snowColor = vec3(0.9, 0.95, 1.0);
+    vec3 mistColor = vec3(0.7, 0.8, 0.9);
+    float realityShift = 0.5 + 0.5 * sin(time * 0.1);
+    vec3 background = mix(snowColor, mistColor, realityShift);
+    
+    // Add subtle noise for atmospheric effect
+    float noise = fract(sin(dot(uv + time * 0.1, vec2(12.9898, 78.233))) * 43758.5453);
+    background += noise * 0.05;
+    
+    col = background;
+    
+    // The Queue - infinite line of people disappearing into distance
+    float queueY = uv.y + 0.2;
+    float perspective = 1.0 / (1.0 + abs(uv.x) * 2.0); // Perspective effect
+    
+    // Create the sense of an endless queue - multiple layers for infinite effect
+    for(int layer = 0; layer < 3; layer++) {
+        float layerOffset = float(layer) * 50.0; // Offset each layer
+        
+        for(int i = 0; i < 50; i++) {
+            float personIndex = float(i) + layerOffset;
+            float personZ = personIndex * 0.08 - time * 0.05; // Moving queue, closer spacing
+            float personX = sin(personZ * 3.0) * 0.1; // Slight sway
+            
+            // Skip if too close or irrelevant
+            if(personZ < -0.5 || personZ > 8.0) continue;
+            
+            vec2 personPos = vec2(personX, personZ);
+            float distance = length(uv - personPos);
+            
+            // Person outline - fading with distance
+            float personSize = 0.08 * perspective / (1.0 + personZ * 0.3);
+            float lineWidth = 0.008 * perspective / (1.0 + personZ * 0.3);
+            
+            // Create outline by subtracting inner circle from outer circle
+            float outerCircle = smoothstep(personSize + lineWidth + 0.005, personSize + lineWidth, distance);
+            float innerCircle = smoothstep(personSize + 0.005, personSize, distance);
+            float person = outerCircle - innerCircle;
+            
+            // Color based on position in queue (showing hierarchy/status)
+            float queuePosition = mod(personIndex, 50.0) / 50.0;
+            vec3 personColor = mix(vec3(0.2, 0.3, 0.6), vec3(0.8, 0.6, 0.3), queuePosition);
+            
+            // Enhanced fade into mist for infinite effect
+            float fade = exp(-personZ * 1.2) * exp(-abs(personX) * 2.0);
+            person *= fade;
+            
+            // Reduce intensity for distant layers
+            float layerIntensity = 1.0 / (1.0 + float(layer) * 0.5);
+            
+            col = mix(col, personColor, person * 0.7 * layerIntensity);
+        }
+    }
+    
+    // The protagonist's perspective - closer person (you) with emotional color shifts
+    vec2 selfPos = vec2(0.0, -0.3);
+    float selfDist = length(uv - selfPos);
+    float self = smoothstep(0.12, 0.10, selfDist);
+    
+    // Emotional state - anxiety, anticipation, small victories
+    float emotion = sin(time * 2.0) * 0.5 + 0.5;
+    vec3 emotionColor = mix(vec3(0.4, 0.2, 0.6), vec3(0.9, 0.7, 0.4), emotion);
+    col = mix(col, emotionColor, self * 0.8);
+    
+    // Memory-erasing birds flying overhead
+    float birdTime = time * 1.5;
+    vec2 birdPos = vec2(sin(birdTime) * 0.8, 0.6 + cos(birdTime * 0.7) * 0.2);
+    float birdDist = length(uv - birdPos);
+    
+    // Glowing bird with gradient effect
+    float birdCore = smoothstep(0.04, 0.02, birdDist);  // Bright core
+    float birdGlow = smoothstep(0.12, 0.06, birdDist);  // Outer glow
+    float birdHalo = smoothstep(0.20, 0.12, birdDist);  // Soft halo
+    
+    // Create gradient colors for the glowing effect
+    vec3 coreColor = vec3(1.0, 1.0, 1.0);              // Bright white center
+    vec3 glowColor = vec3(0.9, 0.95, 1.0);             // Slightly blue glow
+    vec3 haloColor = vec3(0.7, 0.8, 0.95);             // Soft blue halo
+    
+    // Combine the glowing layers
+    vec3 birdLight = coreColor * birdCore * 2.0 +       // Intense core
+                     glowColor * (birdGlow - birdCore) * 1.5 +  // Medium glow
+                     haloColor * (birdHalo - birdGlow) * 0.8;   // Soft outer glow
+    
+    col += birdLight;
+    
+    // Bird effect - creates memory distortion ripples
+    float memoryDistortion = exp(-birdDist * 5.0) * sin(birdTime * 10.0) * 0.3;
+    
+    // Memory erasure effect - wave of forgetfulness
+    float memoryWave = sin((uv.x + uv.y - birdTime * 2.0) * 10.0) * memoryDistortion;
+    col += vec3(memoryWave * 0.2);
+    
+    // Competitive advantage visualization - subtle grid showing hierarchical positions
+    float gridX = abs(fract(uv.x * 8.0) - 0.5) * 2.0;
+    float gridY = abs(fract(uv.y * 8.0) - 0.5) * 2.0;
+    float grid = smoothstep(0.1, 0.05, min(gridX, gridY));
+    
+    // Grid intensity based on competitive awareness
+    float competitiveAwareness = 0.5 + 0.5 * sin(time * 0.8);
+    col += vec3(0.1, 0.2, 0.3) * grid * competitiveAwareness * 0.3;
+    
+    // Primal instincts - subtle red undertones representing human nature
+    float primalInstinct = noise * sin(time * 0.2) * 0.1;
+    col.r += primalInstinct;
+    
+    // Boundary between dream and reality - horizontal line that shifts
+    float boundary = abs(uv.y - sin(time * 0.15) * 0.1);
+    float boundaryLine = smoothstep(0.02, 0.0, boundary);
+    col += vec3(0.8, 0.9, 1.0) * boundaryLine * 0.5;
+    
+    // Final atmospheric adjustment
+    col = pow(col, vec3(0.9)); // Slight gamma correction
+    col = mix(col, vec3(dot(col, vec3(0.299, 0.587, 0.114))), 0.1); // Subtle desaturation
+    
+    fragColor = vec4(col, 1.0);
+}
+
+// Alternative version focusing more on the chimpanzee research aspect:
+/*
+// Uncomment this version to explore the primate research themes:
+
+void mainImage( out vec4 fragColor, in vec2 fragCoord )
+{
+    vec2 uv = (fragCoord - 0.5 * iResolution.xy) / iResolution.y;
+    float time = iTime * 0.2;
+    
+    // Laboratory/research environment
+    vec3 col = vec3(0.1, 0.15, 0.2);
+    
+    // Primate behavior patterns - circular motions representing social hierarchies
+    for(int i = 0; i < 8; i++) {
+        float angle = float(i) * 0.785 + time; // 8 positions around circle
+        vec2 primatePos = vec2(cos(angle), sin(angle)) * 0.3;
+        float dist = length(uv - primatePos);
+        
+        // Size represents dominance in hierarchy
+        float dominance = 1.0 - float(i) / 8.0;
+        float size = 0.05 + dominance * 0.03;
+        float primate = smoothstep(size + 0.01, size, dist);
+        
+        // Color representing different behaviors
+        vec3 primateColor = mix(vec3(0.6, 0.3, 0.2), vec3(0.3, 0.6, 0.8), dominance);
+        col = mix(col, primateColor, primate * 0.6);
+    }
+    
+    // Human observer in center - representing the protagonist
+    float centerDist = length(uv);
+    float observer = smoothstep(0.08, 0.06, centerDist);
+    col = mix(col, vec3(0.8, 0.7, 0.6), observer * 0.7);
+    
+    fragColor = vec4(col, 1.0);
+}
+*/
